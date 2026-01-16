@@ -1,0 +1,108 @@
+[project]
+name = "dagster_1o1"
+version = "0.1.0"
+description = "Dagster 1o1 project"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "dagster>=1.12.8",
+    "dagster-dg-cli>=1.12.8",
+    "dagster-slurm>=1.9.0",
+    "dagster-webserver>=1.12.8",
+    "fastapi-cli>=0.0.20",
+    "fastapi[standard]>=0.128.0",
+    "loguru>=0.7.3",
+    "nats-py>=2.12.0",
+    "numpy>=2.4.1",
+    "pika>=1.3.2",
+    "uvicorn>=0.40.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14.10",
+    "pylint>=4.0.4",
+    "ipykernel>=7.1.0",
+]
+
+[package]
+name = "dagster_1o1"
+source = { path = "." }
+
+[build-system]
+build-backend = "hatchling.build"
+requires = ["hatchling"]
+
+[tool.hatch.build.targets.wheel]
+force-include = { "pyproject.toml" = "pyproject.toml" }
+
+[tool.dagster]
+module_name = "dagster_1o1"
+
+[tool.dg]
+directory_type = "project"
+
+[tool.dg.project]
+root_module = "dagster_1o1"
+registry_modules = [
+    "dagster_1o1.components.*",
+]
+
+[tool.pixi.workspace]
+# not supported  "win-64", due to pip ray
+platforms = ["linux-64", "osx-arm64", "linux-aarch64"]
+channels = ["conda-forge"]
+
+[tool.pixi.pypi-dependencies]
+dagster_1o1 = { path = ".", editable = true }
+
+[tool.pixi.environments]
+opstooling = { features = [
+  "opstooling",
+], solve-group = "opstooling", no-default-feature = true }
+dev = { features = [
+  "dagster-basics",
+  "dagster-webserver",
+], solve-group = "dagster_1o1" }
+
+
+[tool.pixi.feature.dagster-basics.pypi-dependencies]
+dagster = "~=1.12.0"
+dagster-postgres = ">=0.28.0,<0.29"
+dagster-k8s = ">=0.28.0,<0.29"
+dagster-docker = ">=0.28.0,<0.29"
+
+[tool.pixi.feature.dagster-webserver.pypi-dependencies]
+dagster-webserver = "~=1.12.0"
+
+[tool.pixi.feature.opstooling.dependencies]
+git = "~=2.49"
+pixi-pack = ">=0.7.2,<1"
+
+[tool.pixi.feature.opstooling.pypi-dependencies]
+hatch = "*"
+
+[tool.pixi.tasks]
+
+[tool.pixi.tasks.start]
+cmd = "pixi run -e dev --frozen dagster dev"
+cwd = "."
+env = { DAGSTER_IS_DEV_CLI = "True", DAGSTER_DEPLOYMENT = "development" }
+description = "Start dagster webserver in dev mode"
+
+[tool.pixi.tasks.pack]
+# --ignore-pypi-non-wheel
+# For now, deliberately not inject workload here (fast mode)
+cmd = "pixi run -e opstooling --frozen pixi-pack --environment packaged-cluster --platform linux-64 --create-executable --inject projects/dagster-slurm-example-shared/dist/dagster_slurm_example_shared-*.conda --inject ../dist/dagster_slurm-*-py3-none-any.whl --inject projects/dagster-slurm-example-hpc-workload/dist/dagster_slurm_example_hpc_workload-*.conda --inject projects/dagster-slurm-example/dist/dagster_slurm_example-*.conda pyproject.toml"
+description = "Pack dev environment"
+depends-on = [
+  "build-example",
+]
+
+[tool.pixi.tasks.pack-only]
+# Same as pack but without rebuilding - for cache-friendly repeated runs
+cmd = "pixi run -e opstooling --frozen pixi-pack --environment packaged-cluster --platform linux-64 --create-executable --inject projects/dagster-slurm-example-shared/dist/dagster_slurm_example_shared-*.conda --inject ../dist/dagster_slurm-*-py3-none-any.whl --inject projects/dagster-slurm-example-hpc-workload/dist/dagster_slurm_example_hpc_workload-*.conda --inject projects/dagster-slurm-example/dist/dagster_slurm_example-*.conda pyproject.toml"
+description = "Pack dev environment (no rebuild, cache-friendly)"
+
+[tool.pixi.tasks.build-example]
+cmd = "pixi build -o dist"
+cwd = "."
